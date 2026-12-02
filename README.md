@@ -43,15 +43,11 @@ Connects, presses the codes in order, releases them in reverse, disconnects. Exi
 
 ## Input sources
 
-The forwarder scans `/dev/input/event*` and adopts the newest device whose evdev name is exactly one of:
+The forwarder scans `/dev/input/event*` every 2 seconds and takes each candidate's role from its evdev capability bits: `REL_X`+`REL_Y` is the relative pointer, `ABS_X`+`ABS_Y` is the absolute pointer, and a key device carrying neither kind of axis is the keyboard. Device names play no part, so an upstream rename cannot silently stop input. Devices that cannot be opened are skipped without a message.
 
-| Device name                    | Forwarded as                              |
-| ------------------------------ | ----------------------------------------- |
-| `Keyboard passthrough`         | keyboard keys                             |
-| `Mouse passthrough`            | relative pointer: motion, buttons, scroll |
-| `Mouse passthrough (absolute)` | absolute pointer position                 |
+Sunshine publishes three more devices that carry `ABS_X`/`ABS_Y` for other reasons: a touchscreen (multi-touch axes), a pen tablet (`BTN_TOOL_PEN`), and a gamepad (right-stick and dpad axes). None is forwarded. The gamepad is the decline that matters, because a controller connects after the stream starts, which makes it the newest device: treating its left stick as pointer position would park the cursor wherever the player last held it.
 
-Those are the names Sunshine's virtual devices publish. Nothing is configurable: a device whose name differs is not forwarded, and a device whose name matches is forwarded no matter which program created it. Devices that cannot be opened are skipped without a message. The scan repeats every 2 seconds, so the devices Sunshine recreates for a new client are picked up without a restart, and a device from an older connection is dropped as soon as a newer one of the same role appears.
+Where two devices claim the same role the higher event number wins, so the devices Sunshine recreates for a new client are picked up without a restart and a device from an older connection goes silent as soon as a newer one of the same role appears.
 
 ## Runtime requirements
 
@@ -68,7 +64,7 @@ Reading `/dev/input/event*` needs access to the device nodes, normally the `inpu
 - Key codes arriving on a pointer-role device are sent as mouse buttons. Only the keyboard-role device produces key events, and only its keys are affected by `--swallow-key`.
 - Autorepeat (`EV_KEY` value 2) is dropped; KWin generates its own repeat.
 - Scrolling comes from the high-resolution wheel events (`REL_WHEEL_HI_RES`, `REL_HWHEEL_HI_RES`) only. A device emitting only detent `REL_WHEEL` events scrolls nothing.
-- KWin exposes relative and absolute pointer as separate EIS devices, and relative motion sent to the absolute device is dropped. Absolute positions are scaled from the source device's reported range, so a device reporting a zero absolute range — Sunshine's absolute mouse unless it is configured with a real range — forwards no absolute motion.
+- KWin exposes relative and absolute pointer as separate EIS devices, and relative motion sent to the absolute device is dropped. Absolute positions are scaled from the source device's reported range, so a device reporting a zero absolute range forwards no absolute motion. Sunshine's absolute mouse reports `0..65535`, so it scales.
 - Startup attempts `mlockall` and `setpriority(-5)` to harden against jitter. Both are best effort: failure is logged and the bridge continues unprivileged.
 
 See [LICENSE.md](LICENSE.md) for licensing and copyright.

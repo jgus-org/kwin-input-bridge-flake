@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <optional>
 #include <stdexcept>
 #include <unordered_map>
 #include <utility>
@@ -367,18 +368,39 @@ int tap(const std::vector<std::uint32_t>& codes) {
   return 0;
 }
 
+std::optional<Role> classify(const Caps& caps) {
+  if (test_bit(caps.rel, REL_X) && test_bit(caps.rel, REL_Y))
+    return Role::relative;
+
+  if (test_bit(caps.abs, ABS_X) && test_bit(caps.abs, ABS_Y)) {
+    if (test_bit(caps.abs, ABS_MT_POSITION_X) || test_bit(caps.key, BTN_TOOL_PEN) || test_bit(caps.abs, ABS_RX) ||
+        test_bit(caps.abs, ABS_HAT0X))
+      return std::nullopt;
+    return Role::absolute;
+  }
+
+  if (test_bit(caps.ev, EV_KEY) && !test_bit(caps.ev, EV_REL) && !test_bit(caps.ev, EV_ABS) &&
+      test_bit(caps.key, KEY_ESC) && test_bit(caps.key, KEY_A) && test_bit(caps.key, KEY_Z) &&
+      test_bit(caps.key, KEY_ENTER))
+    return Role::keyboard;
+
+  return std::nullopt;
+}
+
 // ---- Sunshine evdev source discovery + main loop ----
 
 namespace {
 
+bool read_caps(int fd, Caps& caps) {
+  return ioctl(fd, EVIOCGBIT(0, sizeof(caps.ev)), caps.ev.data()) >= 0 &&
+         ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(caps.key)), caps.key.data()) >= 0 &&
+         ioctl(fd, EVIOCGBIT(EV_REL, sizeof(caps.rel)), caps.rel.data()) >= 0 &&
+         ioctl(fd, EVIOCGBIT(EV_ABS, sizeof(caps.abs)), caps.abs.data()) >= 0;
+}
+
 // Newest device path per role (higher event number ≈ newer generation). Older devices from prior
 // connects stay registered but go silent; only the newest is forwarded.
 std::unordered_map<Role, std::string> discover() {
-  static const std::unordered_map<std::string, Role> role_by_name = {
-      {"Keyboard passthrough", Role::keyboard},
-      {"Mouse passthrough (absolute)", Role::absolute},
-      {"Mouse passthrough", Role::relative},
-  };
   std::unordered_map<Role, std::pair<int, std::string>> best;
   DIR* dir = opendir("/dev/input");
   if (!dir)
@@ -400,16 +422,16 @@ std::unordered_map<Role, std::string> discover() {
     unique_fd dev(::open(path.c_str(), O_RDONLY));
     if (!dev)
       continue;
-    char buf[256] = {};
-    if (ioctl(dev.get(), EVIOCGNAME(sizeof(buf) - 1), buf) < 0)
+    Caps caps;
+    if (!read_caps(dev.get(), caps))
       continue;
-    auto it = role_by_name.find(buf);
-    if (it == role_by_name.end())
+    const auto role = classify(caps);
+    if (!role)
       continue;
     int rank = std::atoi(name + 5);
-    auto bi = best.find(it->second);
-    if (bi == best.end() || rank > bi->second.first)
-      best[it->second] = {rank, path};
+    auto it = best.find(*role);
+    if (it == best.end() || rank > it->second.first)
+      best[*role] = {rank, path};
   }
   closedir(dir);
 
