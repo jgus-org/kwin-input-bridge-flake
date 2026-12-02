@@ -1,11 +1,6 @@
-// Forwards Sunshine's uinput devices into a headless kwin_wayland --virtual session. The virtual
-// backend wires up no libinput, so the evdev devices Sunshine creates are replayed over KWin's EIS
-// RemoteDesktop (libei) — the only input channel the virtual backend honours. KWin exposes relative
-// and absolute pointer as separate EIS devices; relative motion sent to the absolute one is dropped.
+// Forwards Sunshine's uinput devices into a headless kwin_wayland --virtual session. The virtual backend wires up no libinput, so the evdev devices Sunshine creates are replayed over KWin's EIS RemoteDesktop (libei) — the only input channel the virtual backend honours. KWin exposes relative and absolute pointer as separate EIS devices; relative motion sent to the absolute one is dropped.
 //
-// Declares the units exercised by the tests: the EisSink the evdev translation writes to, the
-// EisInjector that implements it over libei, and forward(). EisInjector::attach() is the seam the
-// integration test uses to drive a libeis server over a socketpair instead of KWin's D-Bus.
+// Declares the units exercised by the tests: the EisSink the evdev translation writes to, the EisInjector that implements it over libei, forward(), and the classify() that decides which /dev/input nodes become sources. EisInjector::attach() is the seam the integration test uses to drive a libeis server over a socketpair instead of KWin's D-Bus.
 
 #pragma once
 
@@ -14,8 +9,11 @@
 #include <systemd/sd-bus.h>
 #include <unistd.h>
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -73,6 +71,21 @@ struct EisSink {
 };
 
 enum class Role { keyboard, absolute, relative };
+
+// evdev capability bitmasks for one device, laid out in words the way EVIOCGBIT reports them.
+struct Caps {
+  std::array<std::uint64_t, 1> ev{};    // EV_CNT
+  std::array<std::uint64_t, 12> key{};  // KEY_CNT
+  std::array<std::uint64_t, 1> rel{};   // REL_CNT
+  std::array<std::uint64_t, 1> abs{};   // ABS_CNT
+};
+
+template<std::size_t N> bool test_bit(const std::array<std::uint64_t, N>& words, unsigned code) {
+  return code < N * 64 && ((words[code / 64] >> (code % 64)) & 1ULL) != 0;
+}
+
+// The role a device's capability bits identify, or nullopt for a device that is not one of the three Sunshine drives.
+std::optional<Role> classify(const Caps& caps);
 
 struct Source {
   unique_fd fd;

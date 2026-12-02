@@ -34,7 +34,7 @@
             ''${CXX} -O3 -Wall -Wextra -pipe -std=c++23 -o kwin-input-bridge main.cpp kwin-input-bridge.cpp \
               $(pkg-config --cflags --libs libsystemd libei-1.0)
             ''${CXX} -O2 -Wall -Wextra -std=c++23 -I. -o bridge_test \
-              test/translation_test.cpp test/eis_test.cpp kwin-input-bridge.cpp \
+              test/discovery_test.cpp test/translation_test.cpp test/eis_test.cpp kwin-input-bridge.cpp \
               $(pkg-config --cflags --libs libsystemd libei-1.0 libeis-1.0 gtest gmock gmock_main)
             runHook postBuild
           '';
