@@ -368,6 +368,168 @@ int tap(const std::vector<std::uint32_t>& codes) {
   return 0;
 }
 
+void click_send(EisSink& sink, std::uint32_t button, unsigned pace_us) {
+  sink.button(button, true);
+  sink.commit(true, false, false);
+  if (pace_us)
+    ::usleep(pace_us);
+  sink.button(button, false);
+  sink.commit(true, false, false);
+}
+
+void move_send(EisSink& sink, double x_norm, double y_norm, unsigned pace_us) {
+  sink.motion_abs(x_norm, y_norm);
+  sink.commit(false, true, false);
+  if (pace_us)
+    ::usleep(pace_us);
+}
+
+namespace {
+
+struct KeyMap {
+  std::uint32_t code;
+  bool shifted;
+};
+
+std::optional<KeyMap> key_for(char c) {
+  if (c >= 'a' && c <= 'z')
+    return KeyMap{static_cast<std::uint32_t>(KEY_A + (c - 'a')), false};
+  if (c >= 'A' && c <= 'Z')
+    return KeyMap{static_cast<std::uint32_t>(KEY_A + (c - 'A')), true};
+  if (c >= '1' && c <= '9')
+    return KeyMap{static_cast<std::uint32_t>(KEY_1 + (c - '1')), false};
+  if (c == '0')
+    return KeyMap{KEY_0, false};
+  switch (c) {
+    case ' ':
+      return KeyMap{KEY_SPACE, false};
+    case '\n':
+      return KeyMap{KEY_ENTER, false};
+    case '\t':
+      return KeyMap{KEY_TAB, false};
+    case '-':
+      return KeyMap{KEY_MINUS, false};
+    case '_':
+      return KeyMap{KEY_MINUS, true};
+    case '=':
+      return KeyMap{KEY_EQUAL, false};
+    case '+':
+      return KeyMap{KEY_EQUAL, true};
+    case '[':
+      return KeyMap{KEY_LEFTBRACE, false};
+    case '{':
+      return KeyMap{KEY_LEFTBRACE, true};
+    case ']':
+      return KeyMap{KEY_RIGHTBRACE, false};
+    case '}':
+      return KeyMap{KEY_RIGHTBRACE, true};
+    case '\\':
+      return KeyMap{KEY_BACKSLASH, false};
+    case '|':
+      return KeyMap{KEY_BACKSLASH, true};
+    case ';':
+      return KeyMap{KEY_SEMICOLON, false};
+    case ':':
+      return KeyMap{KEY_SEMICOLON, true};
+    case '\'':
+      return KeyMap{KEY_APOSTROPHE, false};
+    case '"':
+      return KeyMap{KEY_APOSTROPHE, true};
+    case ',':
+      return KeyMap{KEY_COMMA, false};
+    case '<':
+      return KeyMap{KEY_COMMA, true};
+    case '.':
+      return KeyMap{KEY_DOT, false};
+    case '>':
+      return KeyMap{KEY_DOT, true};
+    case '/':
+      return KeyMap{KEY_SLASH, false};
+    case '?':
+      return KeyMap{KEY_SLASH, true};
+    case '`':
+      return KeyMap{KEY_GRAVE, false};
+    case '~':
+      return KeyMap{KEY_GRAVE, true};
+    case '!':
+      return KeyMap{KEY_1, true};
+    case '@':
+      return KeyMap{KEY_2, true};
+    case '#':
+      return KeyMap{KEY_3, true};
+    case '$':
+      return KeyMap{KEY_4, true};
+    case '%':
+      return KeyMap{KEY_5, true};
+    case '^':
+      return KeyMap{KEY_6, true};
+    case '&':
+      return KeyMap{KEY_7, true};
+    case '*':
+      return KeyMap{KEY_8, true};
+    case '(':
+      return KeyMap{KEY_9, true};
+    case ')':
+      return KeyMap{KEY_0, true};
+    default:
+      return std::nullopt;
+  }
+}
+
+}  // namespace
+
+void type_send(EisSink& sink, const std::string& text, unsigned pace_us) {
+  for (char c : text) {
+    std::optional<KeyMap> mapped = key_for(c);
+    if (!mapped)
+      throw std::runtime_error(std::string("unsupported character for --type: ") + c);
+    if (mapped->shifted) {
+      sink.key(KEY_LEFTSHIFT, true);
+      sink.commit(false, false, true);
+      if (pace_us)
+        ::usleep(pace_us);
+    }
+    sink.key(mapped->code, true);
+    sink.commit(false, false, true);
+    if (pace_us)
+      ::usleep(pace_us);
+    sink.key(mapped->code, false);
+    sink.commit(false, false, true);
+    if (pace_us)
+      ::usleep(pace_us);
+    if (mapped->shifted) {
+      sink.key(KEY_LEFTSHIFT, false);
+      sink.commit(false, false, true);
+      if (pace_us)
+        ::usleep(pace_us);
+    }
+  }
+}
+
+int click(std::uint32_t button) {
+  EisInjector eis;
+  eis.connect();
+  click_send(eis, button, 20'000);
+  ::usleep(150'000);
+  return 0;
+}
+
+int move(double x_norm, double y_norm) {
+  EisInjector eis;
+  eis.connect();
+  move_send(eis, x_norm, y_norm, 20'000);
+  ::usleep(150'000);
+  return 0;
+}
+
+int type(const std::string& text) {
+  EisInjector eis;
+  eis.connect();
+  type_send(eis, text, 20'000);
+  ::usleep(150'000);
+  return 0;
+}
+
 std::optional<Role> classify(const Caps& caps) {
   if (test_bit(caps.rel, REL_X) && test_bit(caps.rel, REL_Y))
     return Role::relative;

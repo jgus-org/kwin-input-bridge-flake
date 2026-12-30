@@ -148,8 +148,26 @@ bool forward(Source& src, EisSink& sink, const std::vector<std::uint32_t>& swall
 // Press the chord's evdev key codes in order and release them in reverse, one frame per event, pausing pace_us between frames.
 void tap_send(EisSink& sink, const std::vector<std::uint32_t>& codes, unsigned pace_us = 0);
 
+// Press and release one pointer button, one frame per event.
+void click_send(EisSink& sink, std::uint32_t button, unsigned pace_us = 0);
+
+// Move the absolute pointer to a normalised position, 0..1 across the device region.
+void move_send(EisSink& sink, double x_norm, double y_norm, unsigned pace_us = 0);
+
+// Type text as evdev key presses (US QWERTY); shift-required characters hold KEY_LEFTSHIFT around the base key.
+void type_send(EisSink& sink, const std::string& text, unsigned pace_us = 0);
+
 // One-shot --tap mode: connect to KWin's EIS, send the chord, disconnect.
 int tap(const std::vector<std::uint32_t>& codes);
+
+// One-shot --click mode: connect to KWin's EIS, press and release one pointer button, disconnect.
+int click(std::uint32_t button);
+
+// One-shot --move mode: connect to KWin's EIS, move the absolute pointer, disconnect.
+int move(double x_norm, double y_norm);
+
+// One-shot --type mode: connect to KWin's EIS, type text, disconnect.
+int type(const std::string& text);
 
 void run(const std::vector<std::uint32_t>& swallow_keys = {});
 

@@ -7,9 +7,49 @@
 
 #include "kwin-input-bridge.hpp"
 
+namespace {
+
+bool parse_code(const char* text, std::uint32_t& code) {
+  char* end = nullptr;
+  unsigned long value = std::strtoul(text, &end, 10);
+  if (end == text || *end || value == 0 || value > KEY_MAX)
+    return false;
+  code = static_cast<std::uint32_t>(value);
+  return true;
+}
+
+bool parse_unit(const char* text, double& value) {
+  char* end = nullptr;
+  double parsed = std::strtod(text, &end);
+  if (end == text || *end || parsed < 0.0 || parsed > 1.0)
+    return false;
+  value = parsed;
+  return true;
+}
+
+}  // namespace
+
 int main(int argc, char** argv) {
   setvbuf(stderr, nullptr, _IOLBF, 0);
   try {
+    if (argc == 3 && std::strcmp(argv[1], "--click") == 0) {
+      std::uint32_t button = 0;
+      if (!parse_code(argv[2], button)) {
+        std::fprintf(stderr, "usage: kwin-input-bridge --click CODE\n");
+        return 2;
+      }
+      return kib::click(button);
+    }
+    if (argc == 4 && std::strcmp(argv[1], "--move") == 0) {
+      double x = 0, y = 0;
+      if (!parse_unit(argv[2], x) || !parse_unit(argv[3], y)) {
+        std::fprintf(stderr, "usage: kwin-input-bridge --move X Y (0..1)\n");
+        return 2;
+      }
+      return kib::move(x, y);
+    }
+    if (argc == 3 && std::strcmp(argv[1], "--type") == 0)
+      return kib::type(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "--tap") == 0) {
       // Chord spec: evdev key codes joined with '+', e.g. "29+46" for ctrl+c. A code must follow every '+', so the empty spec and trailing '+' are rejected.
       std::vector<std::uint32_t> codes;
@@ -33,7 +73,7 @@ int main(int argc, char** argv) {
       char* end = nullptr;
       unsigned long code = ok ? std::strtoul(argv[i + 1], &end, 10) : 0;
       if (!ok || end == argv[i + 1] || *end || code == 0 || code > KEY_MAX) {
-        std::fprintf(stderr, "usage: kwin-input-bridge [--tap CODE[+CODE...]] [--swallow-key CODE]...\n");
+        std::fprintf(stderr, "usage: kwin-input-bridge [--tap CODE[+CODE...]] [--click CODE] [--move X Y] [--type TEXT] [--swallow-key CODE]...\n");
         return 2;
       }
       swallow_keys.push_back(static_cast<std::uint32_t>(code));

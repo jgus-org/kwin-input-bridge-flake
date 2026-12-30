@@ -230,6 +230,33 @@ TEST_F(EisIntegration, AbsoluteMotionUsesDeviceRegion) {
   EXPECT_THAT(server.events, Contains("abs 1280 720"));
 }
 
+TEST_F(EisIntegration, ClickSendsButtonPressAndRelease) {
+  kib::click_send(inj, BTN_LEFT);
+  ASSERT_TRUE(pump_until(server, inj, [&] { return count(server.events, "frame") >= 2; }));
+  EXPECT_THAT(server.events, Contains("button 272 1"));
+  EXPECT_THAT(server.events, Contains("button 272 0"));
+}
+
+TEST_F(EisIntegration, MoveSendsAbsolutePosition) {
+  kib::move_send(inj, 0.5, 0.25);
+  ASSERT_TRUE(pump_until(server, inj, [&] { return contains(server.events, "abs 1280 360"); }));
+}
+
+TEST_F(EisIntegration, TypeSendsKeysWithShift) {
+  kib::type_send(inj, "aA1!");
+  ASSERT_TRUE(pump_until(server, inj, [&] { return count(server.events, "frame") >= 12; }));
+  std::vector<std::string> keys;
+  for (const auto& e : server.events)
+    if (e.rfind("key ", 0) == 0)
+      keys.push_back(e);
+  EXPECT_THAT(keys, ::testing::ElementsAre("key 30 1", "key 30 0", "key 42 1", "key 30 1", "key 30 0", "key 42 0",
+                                           "key 2 1", "key 2 0", "key 42 1", "key 2 1", "key 2 0", "key 42 0"));
+}
+
+TEST_F(EisIntegration, TypeRejectsUnsupportedCharacter) {
+  EXPECT_THROW(kib::type_send(inj, "é"), std::runtime_error);
+}
+
 // Chord keys press in order and release in reverse, each in its own frame.
 TEST_F(EisIntegration, TapSendsChordPressAndReverseRelease) {
   kib::tap_send(inj, {KEY_LEFTCTRL, KEY_C});
