@@ -331,7 +331,7 @@ TEST(KeyName, ResolvesNamesAliasesAndCodes) {
   EXPECT_EQ(kib::key_name("z"), KEY_Z);
   EXPECT_EQ(kib::key_name("5"), KEY_5);
   EXPECT_EQ(kib::key_name("0"), KEY_0);
-  EXPECT_EQ(kib::key_name("kpadd"), KEY_KPADD);
+  EXPECT_EQ(kib::key_name("kpadd"), KEY_KPPLUS);
   EXPECT_EQ(kib::key_name("meta"), KEY_LEFTMETA);
   EXPECT_FALSE(kib::key_name("f13").has_value());
   EXPECT_FALSE(kib::key_name("f0").has_value());
