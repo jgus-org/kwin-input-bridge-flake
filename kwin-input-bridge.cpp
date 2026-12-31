@@ -621,10 +621,14 @@ std::optional<std::uint32_t> key_name(const std::string& raw) {
       {"sysrq", KEY_SYSRQ},
       {"menu", KEY_MENU},
       {"context", KEY_MENU},
-      {"kpmultiply", KEY_KPMULTIPLY},
-      {"kpadd", KEY_KPADD},
-      {"kpsubtract", KEY_KPSUBTRACT},
+      {"kpmultiply", KEY_KPASTERISK},
+      {"kpasterisk", KEY_KPASTERISK},
+      {"kpadd", KEY_KPPLUS},
+      {"kpplus", KEY_KPPLUS},
+      {"kpsubtract", KEY_KPMINUS},
+      {"kpminus", KEY_KPMINUS},
       {"kpdivide", KEY_KPSLASH},
+      {"kpslash", KEY_KPSLASH},
       {"kpenter", KEY_KPENTER},
       {"kp0", KEY_KP0},
       {"kp1", KEY_KP1},
@@ -640,10 +644,6 @@ std::optional<std::uint32_t> key_name(const std::string& raw) {
       {"kpdot", KEY_KPDOT},
       {"kpcomma", KEY_KPCOMMA},
       {"kpequal", KEY_KPEQUAL},
-      {"kpplus", KEY_KPPLUS},
-      {"kpminus", KEY_KPMINUS},
-      {"kpasterisk", KEY_KPASTERISK},
-      {"kpperiod", KEY_KPPERIOD},
   };
   auto it = names.find(name);
   return it == names.end() ? std::nullopt : std::optional<std::uint32_t>(it->second);
