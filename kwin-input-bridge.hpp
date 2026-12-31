@@ -157,6 +157,10 @@ void move_send(EisSink& sink, double x_norm, double y_norm, unsigned pace_us = 0
 // Type text as evdev key presses (US QWERTY); shift-required characters hold KEY_LEFTSHIFT around the base key.
 void type_send(EisSink& sink, const std::string& text, unsigned pace_us = 0);
 
+// Resolve a key name to an evdev key code, case-insensitively: "enter", "ctrl", "f5", "up", "space", "a", "1", or a
+// KEY_* name ("KEY_LEFTCTRL", "leftctrl"). Numeric input is not a name; parse_code handles that. nullopt when unknown.
+std::optional<std::uint32_t> key_name(const std::string& name);
+
 // One-shot --tap mode: connect to KWin's EIS, send the chord, disconnect.
 int tap(const std::vector<std::uint32_t>& codes);
 

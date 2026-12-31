@@ -249,12 +249,95 @@ TEST_F(EisIntegration, TypeSendsKeysWithShift) {
   for (const auto& e : server.events)
     if (e.rfind("key ", 0) == 0)
       keys.push_back(e);
-  EXPECT_THAT(keys, ::testing::ElementsAre("key 30 1", "key 30 0", "key 42 1", "key 30 1", "key 30 0", "key 42 0",
-                                           "key 2 1", "key 2 0", "key 42 1", "key 2 1", "key 2 0", "key 42 0"));
+  EXPECT_THAT(
+      keys,
+      ::testing::ElementsAre(
+          "key 30 1",
+          "key 30 0",
+          "key 42 1",
+          "key 30 1",
+          "key 30 0",
+          "key 42 0",
+          "key 2 1",
+          "key 2 0",
+          "key 42 1",
+          "key 2 1",
+          "key 2 0",
+          "key 42 0"));
 }
 
-TEST_F(EisIntegration, TypeRejectsUnsupportedCharacter) {
-  EXPECT_THROW(kib::type_send(inj, "é"), std::runtime_error);
+TEST_F(EisIntegration, TypeRejectsUnsupportedCharacter) { EXPECT_THROW(kib::type_send(inj, "é"), std::runtime_error); }
+
+TEST_F(EisIntegration, TypeMapsEveryLetterToItsEvdevCode) {
+  kib::type_send(inj, "abcdefghijklmnopqrstuvwxyz");
+  ASSERT_TRUE(pump_until(server, inj, [&] { return count(server.events, "frame") >= 52; }));
+  std::vector<int> codes;
+  for (const auto& e : server.events)
+    if (e.rfind("key ", 0) == 0 && e.back() == '1')
+      codes.push_back(std::stoi(e.substr(4)));
+  EXPECT_THAT(
+      codes,
+      ::testing::ElementsAre(
+          KEY_A,
+          KEY_B,
+          KEY_C,
+          KEY_D,
+          KEY_E,
+          KEY_F,
+          KEY_G,
+          KEY_H,
+          KEY_I,
+          KEY_J,
+          KEY_K,
+          KEY_L,
+          KEY_M,
+          KEY_N,
+          KEY_O,
+          KEY_P,
+          KEY_Q,
+          KEY_R,
+          KEY_S,
+          KEY_T,
+          KEY_U,
+          KEY_V,
+          KEY_W,
+          KEY_X,
+          KEY_Y,
+          KEY_Z));
+}
+
+TEST_F(EisIntegration, TypeMapsCarriageReturnToEnter) {
+  kib::type_send(inj, "\r");
+  ASSERT_TRUE(pump_until(server, inj, [&] { return count(server.events, "frame") >= 2; }));
+  EXPECT_THAT(server.events, Contains("key 28 1"));
+  EXPECT_THAT(server.events, Contains("key 28 0"));
+}
+
+TEST(KeyName, ResolvesNamesAliasesAndCodes) {
+  EXPECT_EQ(kib::key_name("ctrl"), KEY_LEFTCTRL);
+  EXPECT_EQ(kib::key_name("CTRL"), KEY_LEFTCTRL);
+  EXPECT_EQ(kib::key_name("KEY_LEFTCTRL"), KEY_LEFTCTRL);
+  EXPECT_EQ(kib::key_name("leftctrl"), KEY_LEFTCTRL);
+  EXPECT_EQ(kib::key_name("enter"), KEY_ENTER);
+  EXPECT_EQ(kib::key_name("return"), KEY_ENTER);
+  EXPECT_EQ(kib::key_name("esc"), KEY_ESC);
+  EXPECT_EQ(kib::key_name("f1"), KEY_F1);
+  EXPECT_EQ(kib::key_name("f12"), KEY_F12);
+  EXPECT_EQ(kib::key_name("up"), KEY_UP);
+  EXPECT_EQ(kib::key_name("pageup"), KEY_PAGEUP);
+  EXPECT_EQ(kib::key_name("pgdn"), KEY_PAGEDOWN);
+  EXPECT_EQ(kib::key_name("space"), KEY_SPACE);
+  EXPECT_EQ(kib::key_name("a"), KEY_A);
+  EXPECT_EQ(kib::key_name("z"), KEY_Z);
+  EXPECT_EQ(kib::key_name("5"), KEY_5);
+  EXPECT_EQ(kib::key_name("0"), KEY_0);
+  EXPECT_EQ(kib::key_name("kpadd"), KEY_KPPLUS);
+  EXPECT_EQ(kib::key_name("meta"), KEY_LEFTMETA);
+  EXPECT_FALSE(kib::key_name("f13").has_value());
+  EXPECT_FALSE(kib::key_name("f0").has_value());
+  EXPECT_FALSE(kib::key_name("nope").has_value());
+  EXPECT_FALSE(kib::key_name("").has_value());
+  EXPECT_FALSE(kib::key_name("29").has_value());
 }
 
 // Chord keys press in order and release in reverse, each in its own frame.

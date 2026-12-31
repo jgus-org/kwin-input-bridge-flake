@@ -51,16 +51,28 @@ int main(int argc, char** argv) {
     if (argc == 3 && std::strcmp(argv[1], "--type") == 0)
       return kib::type(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "--tap") == 0) {
-      // Chord spec: evdev key codes joined with '+', e.g. "29+46" for ctrl+c. A code must follow every '+', so the empty spec and trailing '+' are rejected.
+      // Chord spec: evdev key codes or key names joined with '+', e.g. "29+46" or "ctrl+c". A code or name must follow every '+', so the empty spec and trailing '+' are rejected.
       std::vector<std::uint32_t> codes;
       for (const char* p = argv[2];;) {
-        char* end = nullptr;
-        unsigned long code = std::strtoul(p, &end, 10);
-        if (end == p || code == 0 || code > KEY_MAX || (*end && *end != '+')) {
+        const char* end = p;
+        while (*end && *end != '+') ++end;
+        std::string segment(p, end);
+        if (segment.empty()) {
           std::fprintf(stderr, "kwin-input-bridge: bad chord spec: %s\n", argv[2]);
           return 2;
         }
-        codes.push_back(static_cast<std::uint32_t>(code));
+        char* num_end = nullptr;
+        unsigned long code = std::strtoul(segment.c_str(), &num_end, 10);
+        if (num_end == segment.c_str() || *num_end || code == 0 || code > KEY_MAX) {
+          std::optional<std::uint32_t> named = kib::key_name(segment);
+          if (!named) {
+            std::fprintf(stderr, "kwin-input-bridge: bad chord spec: %s\n", argv[2]);
+            return 2;
+          }
+          codes.push_back(*named);
+        } else {
+          codes.push_back(static_cast<std::uint32_t>(code));
+        }
         if (!*end)
           break;
         p = end + 1;
@@ -73,7 +85,10 @@ int main(int argc, char** argv) {
       char* end = nullptr;
       unsigned long code = ok ? std::strtoul(argv[i + 1], &end, 10) : 0;
       if (!ok || end == argv[i + 1] || *end || code == 0 || code > KEY_MAX) {
-        std::fprintf(stderr, "usage: kwin-input-bridge [--tap CODE[+CODE...]] [--click CODE] [--move X Y] [--type TEXT] [--swallow-key CODE]...\n");
+        std::fprintf(
+            stderr,
+            "usage: kwin-input-bridge [--tap CODE[+CODE...]] [--click CODE] [--move X Y] [--type TEXT] [--swallow-key "
+            "CODE]...\n");
         return 2;
       }
       swallow_keys.push_back(static_cast<std::uint32_t>(code));
