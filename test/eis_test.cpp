@@ -249,13 +249,62 @@ TEST_F(EisIntegration, TypeSendsKeysWithShift) {
   for (const auto& e : server.events)
     if (e.rfind("key ", 0) == 0)
       keys.push_back(e);
-  EXPECT_THAT(keys, ::testing::ElementsAre("key 30 1", "key 30 0", "key 42 1", "key 30 1", "key 30 0", "key 42 0",
-                                           "key 2 1", "key 2 0", "key 42 1", "key 2 1", "key 2 0", "key 42 0"));
+  EXPECT_THAT(
+      keys,
+      ::testing::ElementsAre(
+          "key 30 1",
+          "key 30 0",
+          "key 42 1",
+          "key 30 1",
+          "key 30 0",
+          "key 42 0",
+          "key 2 1",
+          "key 2 0",
+          "key 42 1",
+          "key 2 1",
+          "key 2 0",
+          "key 42 0"));
 }
 
-TEST_F(EisIntegration, TypeRejectsUnsupportedCharacter) {
-  EXPECT_THROW(kib::type_send(inj, "é"), std::runtime_error);
+TEST_F(EisIntegration, TypeMapsEveryLetterToItsEvdevCode) {
+  kib::type_send(inj, "abcdefghijklmnopqrstuvwxyz");
+  ASSERT_TRUE(pump_until(server, inj, [&] { return count(server.events, "frame") >= 52; }));
+  std::vector<int> codes;
+  for (const auto& e : server.events)
+    if (e.rfind("key ", 0) == 0 && e.back() == '1')
+      codes.push_back(std::stoi(e.substr(4)));
+  EXPECT_THAT(
+      codes,
+      ::testing::ElementsAre(
+          KEY_A,
+          KEY_B,
+          KEY_C,
+          KEY_D,
+          KEY_E,
+          KEY_F,
+          KEY_G,
+          KEY_H,
+          KEY_I,
+          KEY_J,
+          KEY_K,
+          KEY_L,
+          KEY_M,
+          KEY_N,
+          KEY_O,
+          KEY_P,
+          KEY_Q,
+          KEY_R,
+          KEY_S,
+          KEY_T,
+          KEY_U,
+          KEY_V,
+          KEY_W,
+          KEY_X,
+          KEY_Y,
+          KEY_Z));
 }
+
+TEST_F(EisIntegration, TypeRejectsUnsupportedCharacter) { EXPECT_THROW(kib::type_send(inj, "é"), std::runtime_error); }
 
 // Chord keys press in order and release in reverse, each in its own frame.
 TEST_F(EisIntegration, TapSendsChordPressAndReverseRelease) {
