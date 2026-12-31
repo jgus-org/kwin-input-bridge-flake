@@ -391,11 +391,70 @@ struct KeyMap {
   bool shifted;
 };
 
+std::uint32_t letter_code(char lower) {
+  switch (lower) {
+    case 'a':
+      return KEY_A;
+    case 'b':
+      return KEY_B;
+    case 'c':
+      return KEY_C;
+    case 'd':
+      return KEY_D;
+    case 'e':
+      return KEY_E;
+    case 'f':
+      return KEY_F;
+    case 'g':
+      return KEY_G;
+    case 'h':
+      return KEY_H;
+    case 'i':
+      return KEY_I;
+    case 'j':
+      return KEY_J;
+    case 'k':
+      return KEY_K;
+    case 'l':
+      return KEY_L;
+    case 'm':
+      return KEY_M;
+    case 'n':
+      return KEY_N;
+    case 'o':
+      return KEY_O;
+    case 'p':
+      return KEY_P;
+    case 'q':
+      return KEY_Q;
+    case 'r':
+      return KEY_R;
+    case 's':
+      return KEY_S;
+    case 't':
+      return KEY_T;
+    case 'u':
+      return KEY_U;
+    case 'v':
+      return KEY_V;
+    case 'w':
+      return KEY_W;
+    case 'x':
+      return KEY_X;
+    case 'y':
+      return KEY_Y;
+    case 'z':
+      return KEY_Z;
+    default:
+      return 0;
+  }
+}
+
 std::optional<KeyMap> key_for(char c) {
   if (c >= 'a' && c <= 'z')
-    return KeyMap{static_cast<std::uint32_t>(KEY_A + (c - 'a')), false};
+    return KeyMap{letter_code(c), false};
   if (c >= 'A' && c <= 'Z')
-    return KeyMap{static_cast<std::uint32_t>(KEY_A + (c - 'A')), true};
+    return KeyMap{letter_code(static_cast<char>(c - 'A' + 'a')), true};
   if (c >= '1' && c <= '9')
     return KeyMap{static_cast<std::uint32_t>(KEY_1 + (c - '1')), false};
   if (c == '0')
@@ -404,6 +463,7 @@ std::optional<KeyMap> key_for(char c) {
     case ' ':
       return KeyMap{KEY_SPACE, false};
     case '\n':
+    case '\r':
       return KeyMap{KEY_ENTER, false};
     case '\t':
       return KeyMap{KEY_TAB, false};
@@ -477,6 +537,117 @@ std::optional<KeyMap> key_for(char c) {
 }
 
 }  // namespace
+
+std::optional<std::uint32_t> key_name(const std::string& raw) {
+  std::string name;
+  name.reserve(raw.size());
+  for (char c : raw) name.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+  if (name.size() >= 4 && name.compare(0, 4, "key_") == 0)
+    name.erase(0, 4);
+  if (name.size() == 1 && name[0] >= 'a' && name[0] <= 'z')
+    return letter_code(name[0]);
+  if (name.size() == 1 && name[0] >= '0' && name[0] <= '9')
+    return name[0] == '0' ? KEY_0 : static_cast<std::uint32_t>(KEY_1 + (name[0] - '1'));
+  if (name.size() >= 2 && name[0] == 'f') {
+    int n = 0;
+    for (std::size_t i = 1; i < name.size(); ++i) {
+      if (name[i] < '0' || name[i] > '9')
+        return std::nullopt;
+      n = n * 10 + (name[i] - '0');
+    }
+    if (n >= 1 && n <= 12)
+      return static_cast<std::uint32_t>(KEY_F1 + (n - 1));
+    return std::nullopt;
+  }
+  static const std::unordered_map<std::string, std::uint32_t> names = {
+      {"esc", KEY_ESC},
+      {"escape", KEY_ESC},
+      {"enter", KEY_ENTER},
+      {"return", KEY_ENTER},
+      {"tab", KEY_TAB},
+      {"space", KEY_SPACE},
+      {"spacebar", KEY_SPACE},
+      {"backspace", KEY_BACKSPACE},
+      {"bspace", KEY_BACKSPACE},
+      {"delete", KEY_DELETE},
+      {"del", KEY_DELETE},
+      {"insert", KEY_INSERT},
+      {"ins", KEY_INSERT},
+      {"home", KEY_HOME},
+      {"end", KEY_END},
+      {"pageup", KEY_PAGEUP},
+      {"pgup", KEY_PAGEUP},
+      {"pagedown", KEY_PAGEDOWN},
+      {"pgdn", KEY_PAGEDOWN},
+      {"up", KEY_UP},
+      {"down", KEY_DOWN},
+      {"left", KEY_LEFT},
+      {"right", KEY_RIGHT},
+      {"minus", KEY_MINUS},
+      {"equal", KEY_EQUAL},
+      {"bracketleft", KEY_LEFTBRACE},
+      {"leftbrace", KEY_LEFTBRACE},
+      {"bracketright", KEY_RIGHTBRACE},
+      {"rightbrace", KEY_RIGHTBRACE},
+      {"backslash", KEY_BACKSLASH},
+      {"semicolon", KEY_SEMICOLON},
+      {"apostrophe", KEY_APOSTROPHE},
+      {"quote", KEY_APOSTROPHE},
+      {"grave", KEY_GRAVE},
+      {"comma", KEY_COMMA},
+      {"dot", KEY_DOT},
+      {"slash", KEY_SLASH},
+      {"ctrl", KEY_LEFTCTRL},
+      {"control", KEY_LEFTCTRL},
+      {"leftctrl", KEY_LEFTCTRL},
+      {"rightctrl", KEY_RIGHTCTRL},
+      {"shift", KEY_LEFTSHIFT},
+      {"leftshift", KEY_LEFTSHIFT},
+      {"rightshift", KEY_RIGHTSHIFT},
+      {"alt", KEY_LEFTALT},
+      {"leftalt", KEY_LEFTALT},
+      {"rightalt", KEY_RIGHTALT},
+      {"meta", KEY_LEFTMETA},
+      {"leftmeta", KEY_LEFTMETA},
+      {"rightmeta", KEY_RIGHTMETA},
+      {"super", KEY_LEFTMETA},
+      {"win", KEY_LEFTMETA},
+      {"capslock", KEY_CAPSLOCK},
+      {"numlock", KEY_NUMLOCK},
+      {"scrolllock", KEY_SCROLLLOCK},
+      {"pause", KEY_PAUSE},
+      {"break", KEY_PAUSE},
+      {"print", KEY_SYSRQ},
+      {"sysrq", KEY_SYSRQ},
+      {"menu", KEY_MENU},
+      {"context", KEY_MENU},
+      {"kpmultiply", KEY_KPMULTIPLY},
+      {"kpadd", KEY_KPADD},
+      {"kpsubtract", KEY_KPSUBTRACT},
+      {"kpdivide", KEY_KPSLASH},
+      {"kpenter", KEY_KPENTER},
+      {"kp0", KEY_KP0},
+      {"kp1", KEY_KP1},
+      {"kp2", KEY_KP2},
+      {"kp3", KEY_KP3},
+      {"kp4", KEY_KP4},
+      {"kp5", KEY_KP5},
+      {"kp6", KEY_KP6},
+      {"kp7", KEY_KP7},
+      {"kp8", KEY_KP8},
+      {"kp9", KEY_KP9},
+      {"kpdecimal", KEY_KPDOT},
+      {"kpdot", KEY_KPDOT},
+      {"kpcomma", KEY_KPCOMMA},
+      {"kpequal", KEY_KPEQUAL},
+      {"kpplus", KEY_KPPLUS},
+      {"kpminus", KEY_KPMINUS},
+      {"kpasterisk", KEY_KPASTERISK},
+      {"kpperiod", KEY_KPPERIOD},
+  };
+  auto it = names.find(name);
+  return it == names.end() ? std::nullopt : std::optional<std::uint32_t>(it->second);
+}
 
 void type_send(EisSink& sink, const std::string& text, unsigned pace_us) {
   for (char c : text) {
