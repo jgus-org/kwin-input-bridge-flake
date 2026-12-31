@@ -555,9 +555,34 @@ std::optional<std::uint32_t> key_name(const std::string& raw) {
         return std::nullopt;
       n = n * 10 + (name[i] - '0');
     }
-    if (n >= 1 && n <= 12)
-      return static_cast<std::uint32_t>(KEY_F1 + (n - 1));
-    return std::nullopt;
+    switch (n) {
+      case 1:
+        return KEY_F1;
+      case 2:
+        return KEY_F2;
+      case 3:
+        return KEY_F3;
+      case 4:
+        return KEY_F4;
+      case 5:
+        return KEY_F5;
+      case 6:
+        return KEY_F6;
+      case 7:
+        return KEY_F7;
+      case 8:
+        return KEY_F8;
+      case 9:
+        return KEY_F9;
+      case 10:
+        return KEY_F10;
+      case 11:
+        return KEY_F11;
+      case 12:
+        return KEY_F12;
+      default:
+        return std::nullopt;
+    }
   }
   static const std::unordered_map<std::string, std::uint32_t> names = {
       {"esc", KEY_ESC},
