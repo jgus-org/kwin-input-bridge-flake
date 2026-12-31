@@ -73,7 +73,10 @@ int main(int argc, char** argv) {
       char* end = nullptr;
       unsigned long code = ok ? std::strtoul(argv[i + 1], &end, 10) : 0;
       if (!ok || end == argv[i + 1] || *end || code == 0 || code > KEY_MAX) {
-        std::fprintf(stderr, "usage: kwin-input-bridge [--tap CODE[+CODE...]] [--click CODE] [--move X Y] [--type TEXT] [--swallow-key CODE]...\n");
+        std::fprintf(
+            stderr,
+            "usage: kwin-input-bridge [--tap CODE[+CODE...]] [--click CODE] [--move X Y] [--type TEXT] [--swallow-key "
+            "CODE]...\n");
         return 2;
       }
       swallow_keys.push_back(static_cast<std::uint32_t>(code));
